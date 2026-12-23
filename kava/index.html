@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>káva — кофе с собой</title>
+<meta name="claude:search" content="Мини-приложение кофейни для Telegram: меню по категориям, настройка напитка (размер, молоко, сиропы), корзина в виде бумажного чека, самовывоз ко времени, оплата сейчас или при получении, экран статуса заказа и карта гостя со штампами. Тёмный стиль с фото, рукописным логотипом и моноширинным шрифтом. Coffee shop ordering app, Telegram Mini App demo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#1C1B18;--paper:#ECE8E0;--mut:#A39E93;--dim:#6B675E;--ln:#4A4740;--slot:#34322C;--mono:'IBM Plex Mono',ui-monospace,monospace;--brush:'Caveat Brush','Comic Sans MS',cursive}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--paper);font:14px/1.5 var(--mono);overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--paper);outline-offset:2px}
+.wrap{max-width:480px;margin:0 auto;position:relative}
+.lbl{margin:0;font-size:11px;font-weight:500;letter-spacing:.12em;color:var(--mut)}
+.chip{background:var(--bg);padding:3px 6px;font-size:11px;letter-spacing:.08em}
+.dots{flex:1;border-bottom:1px dotted var(--dim);transform:translateY(-4px);min-width:10px}
+.opt{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;color:var(--mut);font-size:13px;text-align:left}
+.opt[aria-pressed=true]{color:var(--paper);font-weight:600}
+.demo{margin:0;font-size:11px;color:var(--dim);text-align:center}
+@keyframes up{from{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{position:relative;height:340px;background:var(--slot)}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.hero .top{position:absolute;left:20px;right:20px;top:calc(16px + env(safe-area-inset-top));display:flex;justify-content:space-between;gap:8px}
+.hero .ask{position:absolute;right:24px;bottom:70px}
+.logo{position:absolute;left:16px;bottom:-58px;margin:0;font:400 150px/1 var(--brush);color:var(--paper)}
+.motto{display:flex;justify-content:space-between;padding:66px 22px 0;font-size:12px;letter-spacing:.12em;color:var(--mut)}
+.card{margin:22px 20px 0;border:1px solid var(--ln);padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.card .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.stamps{display:flex;gap:6px;font-size:16px;letter-spacing:.05em}
+.again{margin:12px 20px 0;display:flex;align-items:center;gap:10px;width:calc(100% - 40px);min-height:48px;padding:10px 0;border-top:1px dashed var(--ln);border-bottom:1px dashed var(--ln);font-size:13px;text-align:left}
+.cats{display:flex;justify-content:space-between;gap:10px;padding:22px 20px 4px;overflow-x:auto;scrollbar-width:none}
+.cat{position:relative;flex:none;min-height:44px;font-size:13px;letter-spacing:.06em;color:var(--mut)}
+.cat[aria-selected=true]{color:var(--paper);font-weight:600}
+.cat svg{position:absolute;left:-6px;bottom:2px;width:calc(100% + 12px);height:10px}
+.list{padding:6px 20px 120px;display:flex;flex-direction:column}
+.it{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px dashed var(--ln)}
+.it .main{flex:1;display:flex;flex-direction:column;gap:2px;text-align:left;min-height:44px;justify-content:center}
+.it .nm{display:flex;align-items:baseline;gap:6px;font-weight:500}
+.it .ds{font-size:11.5px;color:var(--mut)}
+.plus{flex:none;width:44px;height:44px;border:1px solid var(--paper);font-size:18px}
+.filt{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;padding:6px 20px 0}
+.fl{min-height:36px;font-size:12px;color:var(--mut)}
+.fl[aria-pressed=true]{color:var(--paper);font-weight:600}
+.it .al{font-size:11px;color:var(--dim)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{border:1px solid var(--paper);padding:2px 8px;font-size:12px}
+.badge{display:inline-block;margin-left:6px;padding:0 4px;background:var(--paper);color:var(--bg);font-size:10px;font-weight:600;letter-spacing:.06em;vertical-align:2px}
+</style>
+<main class="wrap" id="view"></main>
+
+<style>
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--paper);color:var(--bg);padding-bottom:env(safe-area-inset-bottom)}
+.bar .in{max-width:480px;margin:0 auto;display:flex;align-items:stretch;min-height:64px}
+.bar .go{flex:1;display:flex;align-items:center;gap:10px;padding:0 20px;font-size:14px;font-weight:600;letter-spacing:.06em;color:var(--bg);text-decoration:none}
+.bar .go .ln{flex:1;border-bottom:1.5px solid var(--bg)}
+.bar .go:disabled{opacity:.45;cursor:default}
+.bar .q{width:52px;font-size:20px;color:var(--bg)}
+.bar .qn{display:flex;align-items:center;font-weight:600;font-size:15px}
+.bar .sep{border-right:1.5px solid var(--bg)}
+</style>
+<div class="bar" id="bar" hidden><div class="in" id="barIn"></div></div>
+
+<style>
+.dhero{position:relative;height:260px;background:var(--slot)}
+.dhero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.dhero.nophoto{height:110px;background:var(--bg)}
+.back{position:absolute;left:20px;top:calc(14px + env(safe-area-inset-top));min-height:44px;display:flex;align-items:center}
+.back span{background:var(--bg);padding:10px;font-size:12px;letter-spacing:.08em}
+.dname{margin:0;padding:10px 16px 0;font:400 76px/1 var(--brush);overflow-wrap:anywhere}
+.dbody{padding:10px 20px 130px;display:flex;flex-direction:column;gap:16px;animation:up .25s ease}
+.dhead{display:flex;justify-content:space-between;gap:16px;font-size:12px;color:var(--mut)}
+.dhead b{flex:none;color:var(--paper);font-size:14px;font-weight:500}
+.sizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.size{position:relative;height:50px;color:var(--mut);font-size:14px}
+.size[aria-pressed=true]{color:var(--paper);font-weight:600}
+.size svg{position:absolute;inset:2px 0;width:100%;height:46px}
+</style>
+
+<style>
+.cart{padding:calc(14px + env(safe-area-inset-top)) 20px 130px;display:flex;flex-direction:column;gap:14px;animation:up .25s ease}
+.cart h1{margin:-6px 0 0;font:400 64px/1 var(--brush)}
+.receipt{background:var(--paper);color:var(--bg);padding:18px 18px 14px;display:flex;flex-direction:column;gap:10px;font-size:13px}
+.receipt .hr{border-top:1.5px dashed var(--bg)}
+.rl{display:flex;flex-direction:column;gap:4px}
+.rl .t{display:flex;gap:6px;font-weight:600}
+.rl .t .dots{border-color:var(--bg)}
+.rl .s{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-left:14px;font-size:11.5px;color:#55524B}
+.step{display:flex;align-items:center;border:1px solid #1C1B18;flex:none}
+.step button{width:36px;height:32px;color:var(--bg);font-size:16px}
+.step span{min-width:18px;text-align:center;font-weight:600;color:var(--bg)}
+.tot{display:flex;justify-content:space-between;font-size:16px;font-weight:600}
+.zig{display:block;width:100%;height:10px}
+.slots{display:flex;gap:6px;flex-wrap:wrap;padding:4px 0 0 22px}
+.slot{min-height:40px;padding:0 10px;border:1px solid var(--ln);font-size:13px;color:var(--mut)}
+.slot[aria-pressed=true]{border-color:var(--paper);color:var(--paper);font-weight:600}
+.note{width:100%;min-height:44px;background:transparent;border:0;border-bottom:1px dashed var(--ln);color:var(--paper);font:16px var(--mono);padding:8px 0}
+.note::placeholder{color:var(--dim)}
+.empty{padding:60px 0;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center}
+.empty p{margin:0;color:var(--mut)}
+.ghost{min-height:48px;padding:0 18px;border:1px solid var(--paper);font-size:13px;letter-spacing:.08em}
+</style>
+
+<style>
+.status{padding:calc(14px + env(safe-area-inset-top)) 20px 120px;display:flex;flex-direction:column;gap:16px;animation:up .25s ease}
+.num{margin:0;font:400 110px/0.9 var(--brush)}
+.track{display:flex;flex-direction:column;gap:0}
+.tr{display:flex;align-items:center;gap:12px;min-height:46px;color:var(--dim);font-size:14px;border-top:1px dashed var(--ln)}
+.tr.on{color:var(--paper);font-weight:600}
+.tr .mk{width:18px;text-align:center}
+.tr.now .mk{animation:pulse 1s ease-in-out infinite alternate}
+@keyframes pulse{to{opacity:.3}}
+.ready{position:relative;height:300px;background:var(--slot);animation:up .3s ease}
+.ready img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 24%}
+.big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;border:1px solid var(--paper);font-size:14px;font-weight:600;letter-spacing:.08em;text-decoration:none;color:var(--paper)}
+.big.fill{background:var(--paper);color:var(--bg)}
+</style>
+
+<style>
+.ovl{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;animation:up .2s ease}
+.sheet{width:100%;max-width:480px;background:var(--paper);color:var(--bg);padding:22px 20px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.sheet .ttl{margin:0;font:400 54px/1 var(--brush);text-align:center}
+.sheet .sub{margin:0 0 6px;text-align:center;font-size:12px;color:#55524B}
+.pm{min-height:54px;border:1.5px solid var(--bg);display:flex;align-items:center;justify-content:center;gap:10px;font-size:14px;font-weight:600;letter-spacing:.04em;color:var(--bg)}
+.pm.dark{background:var(--bg);color:var(--paper)}
+.pm svg{width:18px;height:18px}
+.sheet .demo{color:#55524B}
+.cancel{min-height:44px;font-size:13px;color:#55524B;text-decoration:underline}
+.spin{width:40px;height:40px;margin:16px auto;border:2px solid #BDB8AE;border-top-color:var(--bg);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+<div id="ovl"></div>
+
+<script>
+{
+// ─── Настройки кофейни ─────────────────────────────────────────────
+const CAFE_TG = 'yasya_klp';        // ← ник кофейни/бариста в Telegram без @
+const CAFE = 'káva', SPOT = 'STARÉ MESTO';
+const STAMPS_FOR_FREE = 7;
+const PHOTO_HERO = 'latte.webp', PHOTO_AGAIN = 'another.webp';
+
+const CATS = [{ id: 'coffee', n: 'КОФЕ' }, { id: 'nocoffee', n: 'НЕ КОФЕ' }, { id: 'dessert', n: 'ДЕСЕРТЫ' }, { id: 'breakfast', n: 'ЗАВТРАК' }];
+const ITEMS = [
+  { id: 'esp', al: [],  c: 'coffee', n: 'эспрессо', d: 'колумбия, уила · ноты какао', p: 2.2, o: ['extra'], ex: ['shot'] },
+  { id: 'cap', al: [],  c: 'coffee', n: 'капучино', d: 'двойной шот, бархатное молоко', p: 3.4, o: ['size', 'milk', 'extra'], photo: PHOTO_HERO, hit: true, long: 'Двойной шот колумбии, бархатное молоко, лёгкая карамель в послевкусии.' },
+  { id: 'flat', al: [],  c: 'coffee', n: 'флэт уайт', d: 'ристретто, меньше молока', p: 3.8, o: ['milk', 'extra'] },
+  { id: 'latte', al: [],  c: 'coffee', n: 'латте', d: 'мягкий, много молока', p: 3.6, o: ['size', 'milk', 'extra'] },
+  { id: 'raf', al: ['молоко'],  c: 'coffee', n: 'раф лаванда', d: 'сливки, лавандовый сироп', p: 4.2, o: ['size', 'extra'], ex: ['shot'] },
+  { id: 'cold', al: [],  c: 'coffee', n: 'колд брю', d: '18 часов холодной экстракции', p: 3.9, o: ['size', 'extra'], ex: ['car', 'van'] },
+  { id: 'matcha', al: [],  c: 'nocoffee', n: 'матча латте', d: 'японская матча, молоко на выбор', p: 4.2, o: ['size', 'milk', 'extra'], ex: ['van'] },
+  { id: 'cocoa', al: ['соя'],  c: 'nocoffee', n: 'какао', d: 'бельгийский шоколад', p: 3.4, o: ['size', 'milk'] },
+  { id: 'chai', al: [],  c: 'nocoffee', n: 'чай-латте', d: 'пряный масала-чай', p: 3.8, o: ['size', 'milk'] },
+  { id: 'lem', al: [],  c: 'nocoffee', n: 'облепиха-лимонад', d: 'облепиха, мёд, тоник', p: 3.6, o: [] },
+  { id: 'cro', al: ['глютен', 'молоко', 'яйца', 'орехи'],  c: 'dessert', n: 'круассан', d: 'с миндальным кремом', p: 3.2, o: ['warm'] },
+  { id: 'cake', al: ['молоко', 'яйца', 'глютен'],  c: 'dessert', n: 'баскский чизкейк', d: 'карамельная корочка', p: 4.5, o: [] },
+  { id: 'cookie', al: ['глютен', 'молоко', 'яйца', 'соя'],  c: 'dessert', n: 'печенье', d: 'солёная карамель, тёмный шоколад', p: 2.4, o: ['warm'] },
+  { id: 'toast', al: ['глютен', 'яйца'],  c: 'breakfast', n: 'тост с авокадо', d: 'пашот, чили, закваска', p: 7.9, o: [] },
+  { id: 'gran', al: ['глютен', 'молоко', 'орехи'],  c: 'breakfast', n: 'гранола', d: 'греческий йогурт, ягоды', p: 5.5, o: [] },
+  { id: 'sand', al: ['глютен', 'молоко', 'горчица'],  c: 'breakfast', n: 'сэндвич', d: 'ветчина, сыр, горчица', p: 6.2, o: ['warm'] }
+];
+const SIZES = [{ id: 'S', n: 'S · 250', p: 0 }, { id: 'M', n: 'M · 350', p: 0.4 }, { id: 'L', n: 'L · 450', p: 0.8 }];
+const MILK = [
+  { id: 'reg', n: 'обычное', p: 0, al: ['молоко'] },
+  { id: 'lf', n: 'безлактозное', p: 0.4, al: ['молоко'], hint: 'без лактозы, но с молочным белком' },
+  { id: 'oat', n: 'овсяное', p: 0.5, al: ['глютен'] },
+  { id: 'alm', n: 'миндальное', p: 0.6, al: ['орехи'] },
+  { id: 'coco', n: 'кокосовое', p: 0.6, al: [] }
+];
+const FILTERS = ['глютен', 'молоко', 'орехи', 'яйца'];
+const EXTRA = [{ id: 'shot', n: 'доп. шот', p: 0.8 }, { id: 'car', n: 'сироп «карамель»', p: 0.5 }, { id: 'van', n: 'сироп «ваниль»', p: 0.5 }];
+
+// ─── Помощники ────────────────────────────────────────────────────
+const tg = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData ? window.Telegram.WebApp : null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const eur = n => (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
+const pad = n => String(n).padStart(2, '0');
+const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const haptic = (k = 'sel') => { try { if (!tg) return; k === 'sel' ? tg.HapticFeedback.selectionChanged() : tg.HapticFeedback.notificationOccurred(k); } catch (e) {} };
+const item = id => ITEMS.find(x => x.id === id);
+const hasMilk = i => i.o.includes('milk');
+const milkOk = m => !m.al.some(a => saved.no.includes(a));
+const allergens = c => { const i = item(c.id), m = MILK.find(x => x.id === c.milk); return [...new Set([...i.al, ...(m ? m.al : [])])]; };
+const itemOk = i => !i.al.some(a => saved.no.includes(a)) && (!hasMilk(i) || MILK.some(milkOk));
+const needsSwap = i => hasMilk(i) && !milkOk(MILK[0]);
+const squig = '<svg viewBox="0 0 54 10" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M2 6C14 2 28 9 52 4"/></svg>';
+const ring = '<svg viewBox="0 0 104 46" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M60 4C30 1 6 8 4 22c-2 15 30 21 56 19 26-2 42-9 40-21C98 8 78 3 50 5"/></svg>';
+
+// ─── Состояние ────────────────────────────────────────────────────
+let st = { view: 'menu', cat: 'coffee', cfg: null, cart: [], when: 'asap', slot: null, pay: 'now', note: '', useFree: false, order: null };
+let saved = { stamps: 4, last: null, n: 26, no: [] };   // демо: у гостя уже 4 штампа
+let modal = null, timers = [];
+
+const linePrice = l => { const i = item(l.id); return i.p + (SIZES.find(s => s.id === l.size)?.p || 0) + (MILK.find(m => m.id === l.milk)?.p || 0) + (l.ex || []).reduce((t, e) => t + EXTRA.find(x => x.id === e).p, 0); };
+const lineText = l => [l.size, l.milk && l.milk !== 'reg' ? MILK.find(m => m.id === l.milk).n : '', ...(l.ex || []).map(e => EXTRA.find(x => x.id === e).n), l.warm ? 'разогреть' : ''].filter(Boolean).join(', ');
+const count = () => st.cart.reduce((t, l) => t + l.qty, 0);
+const coffeeCount = cart => cart.reduce((t, l) => t + (item(l.id).c === 'coffee' ? l.qty : 0), 0);
+function totals() {
+  const sub = st.cart.reduce((t, l) => t + linePrice(l) * l.qty, 0);
+  let free = 0;
+  if (st.useFree && saved.stamps >= STAMPS_FOR_FREE) { const cs = st.cart.filter(l => item(l.id).c === 'coffee').map(linePrice); if (cs.length) free = Math.min(...cs); }
+  return { sub, free, total: Math.max(0, sub - free) };
+}
+const asapMin = () => Math.min(20, 5 + 2 * st.cart.reduce((t, l) => t + (['coffee', 'nocoffee'].includes(item(l.id).c) ? l.qty : 0), 0));
+const slotsList = () => { const d = new Date(Date.now() + 15 * 60000); d.setMinutes(Math.ceil(d.getMinutes() / 15) * 15, 0, 0); return Array.from({ length: 6 }, (_, i) => hm(new Date(d.getTime() + i * 15 * 60000))); };
+
+// ─── Хранение: облако Telegram, иначе браузер ────────────────────
+const KEY = 'kava_guest';
+function load() {
+  return new Promise(res => {
+    const local = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v) saved = { ...saved, ...v }; } catch (e) {} res(); };
+    try { if (tg && tg.CloudStorage && tg.isVersionAtLeast('6.9')) tg.CloudStorage.getItem(KEY, (err, v) => { if (!err && v) { try { saved = { ...saved, ...JSON.parse(v) }; return res(); } catch (e) {} } local(); }); else local(); } catch (e) { local(); }
+  });
+}
+function persist() {
+  const s = JSON.stringify(saved);
+  try { if (tg && tg.CloudStorage && tg.isVersionAtLeast('6.9')) tg.CloudStorage.setItem(KEY, s); } catch (e) {}
+  try { localStorage.setItem(KEY, s); } catch (e) {}
+}
+
+// ─── Экраны ───────────────────────────────────────────────────────
+function vMenu() {
+  const s = saved.stamps, freeReady = s >= STAMPS_FOR_FREE;
+  const last = saved.last;
+  return `
+  <div class="hero"><img src="${PHOTO_HERO}" alt="Капучино с латте-артом, вид сверху" style="object-position:50% 62%">
+    <div class="top"><span class="chip">BRATISLAVA · ${SPOT}</span><span class="chip">САМОВЫВОЗ</span></div>
+    <span class="chip ask">КОФЕ С СОБОЙ?</span>
+    <h1 class="logo">${CAFE}</h1>
+  </div>
+  <div class="motto" aria-hidden="true"><span>ВАРИМ</span><span>С</span><span>ЗАБОТОЙ</span></div>
+  <div class="card"><div class="row"><span class="lbl">КАРТА ГОСТЯ</span><span style="font-size:12px">${Math.min(s, STAMPS_FOR_FREE)} / ${STAMPS_FOR_FREE}</span></div>
+    <div class="stamps" aria-label="${s} из ${STAMPS_FOR_FREE} штампов">${Array.from({ length: STAMPS_FOR_FREE }, (_, i) => `<span>${i < s ? '●' : '○'}</span>`).join('')}</div>
+    <span style="font-size:12px;color:var(--mut)">${freeReady ? 'Следующий кофе — бесплатно. Отметьте в корзине.' : `Ещё ${STAMPS_FOR_FREE - s} — и кофе в подарок`}</span></div>
+  ${last ? `<button class="again" data-act="repeat"><span aria-hidden="true">↻</span><span style="flex:1">как в прошлый раз: ${esc(last.map(l => item(l.id).n + (l.size ? ' ' + l.size : '')).join(', '))}</span><span>${eur(last.reduce((t, l) => t + linePrice(l) * l.qty, 0))}</span></button>` : ''}
+  <nav class="cats" role="tablist" aria-label="Категории">${CATS.map(c => `<button class="cat" role="tab" data-act="cat" data-v="${c.id}" aria-selected="${st.cat === c.id}">${c.n}${st.cat === c.id ? squig : ''}</button>`).join('')}</nav>
+  <div class="filt"><span class="lbl">БЕЗ:</span>${FILTERS.map(f => `<button class="fl" data-act="filter" data-v="${f}" aria-pressed="${saved.no.includes(f)}">${saved.no.includes(f) ? '[x]' : '[ ]'} ${f}</button>`).join('')}</div>
+  <div class="list">${ITEMS.filter(i => i.c === st.cat && itemOk(i)).map(i => `<div class="it"><button class="main" data-act="open" data-v="${i.id}"><span class="nm"><span>${i.n.toUpperCase()}${i.hit ? '<span class="badge">ХИТ</span>' : ''}</span><span class="dots"></span><span>${eur(i.p)}</span></span><span class="ds">${i.d}</span><span class="al">${needsSwap(i) ? 'на растительном молоке' : i.al.length ? 'содержит: ' + i.al.join(', ') : hasMilk(i) ? 'молоко — можно заменить' : 'без основных аллергенов'}</span></button><button class="plus" data-act="quick" data-v="${i.id}" aria-label="Добавить ${i.n}">+</button></div>`).join('')}
+  ${(() => { const h = ITEMS.filter(i => i.c === st.cat && !itemOk(i)).length; return h ? `<p class="demo" style="text-align:left;margin-top:10px">скрыто из-за фильтра: ${h}</p>` : ''; })()}
+  <p class="demo" style="margin-top:18px">Демо-версия: кофейня, меню и цены — для примера</p></div>`;
+}
+
+function vItem() {
+  const c = st.cfg, i = item(c.id);
+  const ex = EXTRA.filter(e => !i.ex || i.ex.includes(e.id));
+  return `
+  <div class="dhero${i.photo ? '' : ' nophoto'}">${i.photo ? `<img src="${i.photo}" alt="${i.n}" style="object-position:50% 58%">` : ''}<button class="back" data-act="menu"><span>← МЕНЮ</span></button></div>
+  <h1 class="dname">${i.n}</h1>
+  <div class="dbody">
+    <div class="dhead"><span>${i.long || i.d}</span><b>${i.o.includes('size') ? 'от ' : ''}${eur(i.p)} €</b></div>
+    ${i.o.includes('size') ? `<section><h2 class="lbl">РАЗМЕР</h2><div class="sizes">${SIZES.map(s => `<button class="size" data-act="size" data-v="${s.id}" aria-pressed="${c.size === s.id}">${s.n}${c.size === s.id ? ring : ''}</button>`).join('')}</div></section>` : ''}
+    ${i.o.includes('milk') ? `<section><h2 class="lbl" style="margin-bottom:2px">МОЛОКО</h2>${MILK.map(m => `<button class="opt" data-act="milk" data-v="${m.id}" aria-pressed="${c.milk === m.id}"><span aria-hidden="true">${c.milk === m.id ? '●' : '○'}</span><span>${m.n}${milkOk(m) ? '' : ` <span style="color:#E0A26F">⚠ ${m.al.filter(a => saved.no.includes(a)).join(', ')}</span>`}</span>${m.p ? `<span class="dots"></span><span>+${eur(m.p)}</span>` : ''}</button>`).join('')}${MILK.find(m => m.id === c.milk).hint ? `<p class="demo" style="text-align:left">${MILK.find(m => m.id === c.milk).hint}</p>` : ''}</section>` : ''}
+    ${i.o.includes('extra') ? `<section><h2 class="lbl" style="margin-bottom:2px">ДОБАВИТЬ</h2>${ex.map(e => { const on = c.ex.includes(e.id); return `<button class="opt" data-act="ex" data-v="${e.id}" aria-pressed="${on}"><span aria-hidden="true">${on ? '[x]' : '[ ]'}</span><span>${e.n}</span><span class="dots"></span><span>+${eur(e.p)}</span></button>`; }).join('')}</section>` : ''}
+    ${i.o.includes('warm') ? `<section><button class="opt" data-act="warm" aria-pressed="${!!c.warm}"><span aria-hidden="true">${c.warm ? '[x]' : '[ ]'}</span><span>разогреть</span></button></section>` : ''}
+    <section style="display:flex;flex-direction:column;gap:8px"><h2 class="lbl">АЛЛЕРГЕНЫ</h2>${allergens(c).length ? `<div class="tags">${allergens(c).map(a => `<span class="tag"${saved.no.includes(a) ? ' style="border-color:#E0A26F;color:#E0A26F"' : ''}>${a}</span>`).join('')}</div>` : '<span style="font-size:13px">нет основных аллергенов</span>'}<p class="demo" style="text-align:left">Состав в демо — для примера. Есть аллергия — скажите бариста, напишем в заказе.</p></section>
+  </div>`;
+}
+
+function vCart() {
+  if (!st.cart.length) return `<div class="cart"><button class="back" style="position:static" data-act="menu"><span style="padding:10px 0">← МЕНЮ</span></button><h1>пока пусто</h1><div class="empty"><p>Добавьте что-нибудь из меню</p><button class="ghost" data-act="menu">В МЕНЮ</button></div></div>`;
+  const t = totals(), canFree = saved.stamps >= STAMPS_FOR_FREE && coffeeCount(st.cart) > 0;
+  const gain = coffeeCount(st.cart);
+  return `<div class="cart">
+  <button class="back" style="position:static;align-self:flex-start" data-act="menu"><span style="padding:10px 0">← МЕНЮ</span></button>
+  <h1>твой заказ</h1>
+  <div><div class="receipt">
+    <div style="display:flex;justify-content:space-between;font-size:11px;letter-spacing:.08em"><span>${CAFE.toUpperCase()} · ${SPOT}</span><span>№ ${pad(saved.n + 1).padStart(3, '0')}</span></div>
+    <div class="hr"></div>
+    ${st.cart.map((l, k) => `<div class="rl"><span class="t"><span>${l.qty} × ${item(l.id).n.toUpperCase()}</span><span class="dots"></span><span>${eur(linePrice(l) * l.qty)}</span></span><span class="s"><span>${esc(lineText(l)) || '&nbsp;'}${allergens(l).some(x => saved.no.includes(x)) ? ` <b style="color:#9B3B12">⚠ ${allergens(l).filter(x => saved.no.includes(x)).join(', ')}</b>` : ''}</span><span class="step"><button data-act="dec" data-v="${k}" aria-label="Меньше">−</button><span>${l.qty}</span><button data-act="inc" data-v="${k}" aria-label="Больше">+</button></span></span></div>`).join('')}
+    <div class="hr"></div>
+    ${t.free ? `<div style="display:flex;justify-content:space-between"><span>кофе в подарок</span><span>−${eur(t.free)}</span></div>` : ''}
+    <div class="tot"><span>ИТОГО</span><span>${eur(t.total)} €</span></div>
+    ${gain ? `<div style="font-size:11.5px;color:#55524B">+${gain} ${gain === 1 ? 'штамп' : gain < 5 ? 'штампа' : 'штампов'} на карту гостя</div>` : ''}
+  </div>
+  <svg class="zig" viewBox="0 0 350 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0h350v1L340 9 330 1 320 9 310 1 300 9 290 1 280 9 270 1 260 9 250 1 240 9 230 1 220 9 210 1 200 9 190 1 180 9 170 1 160 9 150 1 140 9 130 1 120 9 110 1 100 9 90 1 80 9 70 1 60 9 50 1 40 9 30 1 20 9 10 1 0 9z" fill="#ECE8E0"/></svg></div>
+  ${canFree ? `<button class="opt" data-act="free" aria-pressed="${st.useFree}"><span aria-hidden="true">${st.useFree ? '[x]' : '[ ]'}</span><span>списать бесплатный кофе</span><span class="dots"></span><span>${STAMPS_FOR_FREE} ●</span></button>` : ''}
+  <section><h2 class="lbl" style="margin-bottom:2px">ЗАБЕРУ</h2>
+    <button class="opt" data-act="when" data-v="asap" aria-pressed="${st.when === 'asap'}"><span aria-hidden="true">${st.when === 'asap' ? '●' : '○'}</span><span>как можно скорее</span><span class="dots"></span><span>~${asapMin()} мин</span></button>
+    <button class="opt" data-act="when" data-v="time" aria-pressed="${st.when === 'time'}"><span aria-hidden="true">${st.when === 'time' ? '●' : '○'}</span><span>ко времени</span></button>
+    ${st.when === 'time' ? `<div class="slots">${slotsList().map(s => `<button class="slot" data-act="slot" data-v="${s}" aria-pressed="${st.slot === s}">${s}</button>`).join('')}</div>` : ''}
+  </section>
+  <section><h2 class="lbl" style="margin-bottom:2px">ОПЛАТА</h2>
+    <button class="opt" data-act="pay" data-v="now" aria-pressed="${st.pay === 'now'}"><span aria-hidden="true">${st.pay === 'now' ? '●' : '○'}</span><span>сейчас</span><span class="dots"></span><span>apple pay / карта</span></button>
+    <button class="opt" data-act="pay" data-v="later" aria-pressed="${st.pay === 'later'}"><span aria-hidden="true">${st.pay === 'later' ? '●' : '○'}</span><span>при получении</span></button>
+  </section>
+  <label class="lbl" for="f-note">КОММЕНТАРИЙ БАРИСТА</label>
+  <input class="note" id="f-note" maxlength="120" placeholder="например: без крышки, погорячее" value="${esc(st.note)}" style="margin-top:-10px">
+  </div>`;
+}
+
+function orderText(o) {
+  return `Новый заказ №${o.no} в ${CAFE}:\n${o.lines.map(l => `• ${l.qty} × ${item(l.id).n}${lineText(l) ? ' (' + lineText(l) + ')' : ''}`).join('\n')}\nЗаберу: ${o.when}\nОплата: ${o.pay === 'now' ? 'оплачено онлайн' : 'при получении'} — ${eur(o.total)} €${o.alg && o.alg.length ? '\n⚠ Аллергия гостя: ' + o.alg.join(', ') : ''}${o.note ? '\nКомментарий: ' + o.note : ''}`;
+}
+
+function vStatus() {
+  const o = st.order;
+  const steps = ['заказ принят', 'бариста варит', 'готово — на стойке'];
+  return `<div class="status">
+  <span class="lbl">ЗАКАЗ</span>
+  <h1 class="num">№${o.no}</h1>
+  <span style="font-size:13px;color:var(--mut)">заберите ${o.when === 'как можно скорее' ? `к ${o.at}` : `в ${o.when}`} · ${o.pay === 'now' ? 'оплачено' : `оплата при получении: ${eur(o.total)} €`}</span>
+  <div class="track">${steps.map((s, i) => `<div class="tr${i <= o.step ? ' on' : ''}${i === o.step && i < 2 ? ' now' : ''}"><span class="mk" aria-hidden="true">${i < o.step ? '●' : i === o.step ? (i === 2 ? '●' : '◐') : '○'}</span><span>${s}</span>${i === o.step && i < 2 ? '<span class="dots"></span><span style="font-weight:400;font-size:12px">сейчас</span>' : ''}</div>`).join('')}</div>
+  ${o.step === 2 ? `<div class="ready"><img src="${PHOTO_AGAIN}" alt="Пустая чашка с надписью ANOTHER? на дне"></div>
+    <button class="big fill" data-act="again">ЕЩЁ ОДНУ?</button>` : `<p class="demo" style="text-align:left">Демо: время приготовления ускорено</p>`}
+  <a class="big" data-act="tme" href="https://t.me/${CAFE_TG}?text=${encodeURIComponent(orderText(o))}" target="_blank" rel="noopener">ОТПРАВИТЬ ЗАКАЗ В КОФЕЙНЮ</a>
+  <button class="cancel" style="color:var(--mut)" data-act="menu">в меню</button>
+  </div>`;
+}
+
+// ─── Нижняя панель и окна ─────────────────────────────────────────
+function renderBar() {
+  const bar = $('bar'), inn = $('barIn');
+  if (st.view === 'menu' && st.cart.length) { bar.hidden = false; inn.innerHTML = `<button class="go" data-act="cart"><span>КОРЗИНА (${count()})</span><span class="ln"></span><span>${eur(totals().total)} €</span></button>`; return; }
+  if (st.view === 'item') { const c = st.cfg; bar.hidden = false; inn.innerHTML = `<button class="q" data-act="cq" data-v="-1" aria-label="Меньше">−</button><span class="qn">${c.qty}</span><button class="q sep" data-act="cq" data-v="1" aria-label="Больше">+</button><button class="go" data-act="add"><span>В КОРЗИНУ</span><span class="ln"></span><span>${eur(linePrice(c) * c.qty)} €</span></button>`; return; }
+  if (st.view === 'cart' && st.cart.length) { const ok = st.when === 'asap' || st.slot; bar.hidden = false; inn.innerHTML = `<button class="go" data-act="checkout" ${ok ? '' : 'disabled'}><span>${!ok ? 'ВЫБЕРИТЕ ВРЕМЯ' : st.pay === 'now' ? 'ОПЛАТИТЬ' : 'ЗАКАЗАТЬ'}</span><span class="ln"></span><span>${eur(totals().total)} €</span></button>`; return; }
+  bar.hidden = true;
+}
+function renderModal() {
+  const o = $('ovl');
+  if (!modal) { o.innerHTML = ''; return; }
+  const h = modal === 'pay' ? `<p class="ttl">${eur(totals().total)} €</p><p class="sub">${CAFE} · ${SPOT.toLowerCase()}</p>
+    <button class="pm dark" data-act="paid"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.8-.9-3-.8c-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.8zM14.1 5.8c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3z"/></svg>APPLE PAY</button>
+    <button class="pm" data-act="paid">GOOGLE PAY</button>
+    <button class="pm" data-act="paid">КАРТА</button>
+    <p class="demo">Демо-оплата: деньги не списываются. В рабочей версии — Stripe или платёжный провайдер Telegram.</p>
+    <button class="cancel" data-act="close">отмена</button>`
+    : `<div class="spin" role="status" aria-label="Обработка платежа"></div><p class="sub">обрабатываем платёж…</p>`;
+  o.innerHTML = `<div class="ovl" data-act="ovl"><div class="sheet" role="dialog" aria-modal="true">${h}</div></div>`;
+}
+function render(top) {
+  $('view').innerHTML = st.view === 'menu' ? vMenu() : st.view === 'item' ? vItem() : st.view === 'cart' ? vCart() : vStatus();
+  renderBar(); renderModal();
+  if (top) try { window.scrollTo(0, 0); } catch (e) {}
+  if (tg) try { st.view !== 'menu' ? tg.BackButton.show() : tg.BackButton.hide(); } catch (e) {}
+}
+
+// ─── Действия ─────────────────────────────────────────────────────
+const newCfg = id => { const i = item(id); return { id, size: i.o.includes('size') ? 'M' : null, milk: hasMilk(i) ? (MILK.find(milkOk) || MILK[0]).id : null, ex: [], warm: false, qty: 1 }; };
+function addToCart(cfg) {
+  const key = JSON.stringify([cfg.id, cfg.size, cfg.milk, [...cfg.ex].sort(), cfg.warm]);
+  const ex = st.cart.find(l => l.key === key);
+  if (ex) ex.qty += cfg.qty; else st.cart.push({ ...cfg, ex: [...cfg.ex], key });
+}
+function placeOrder() {
+  const t = totals();
+  const at = new Date(Date.now() + asapMin() * 60000);
+  saved.n += 1;
+  const o = { no: pad(saved.n).padStart(3, '0'), lines: st.cart.map(l => ({ ...l })), total: t.total, pay: st.pay, when: st.when === 'asap' ? 'как можно скорее' : st.slot, at: hm(at), note: st.note.trim(), alg: [...saved.no], step: 0 };
+  saved.stamps = (t.free ? saved.stamps - STAMPS_FOR_FREE : saved.stamps) + coffeeCount(st.cart);
+  saved.last = st.cart.map(({ key, ...l }) => l);
+  persist();
+  st = { ...st, view: 'status', order: o, cart: [], useFree: false, note: '', slot: null, when: 'asap' };
+  modal = null; haptic('success'); render(true);
+  timers.forEach(clearTimeout);
+  timers = [setTimeout(() => adv(1), 3500), setTimeout(() => adv(2), 9000)];
+}
+function adv(s) { if (!st.order || st.order.step >= s) return; st.order.step = s; if (s === 2) haptic('success'); if (st.view === 'status') render(); }
+const goBack = () => { st.view = st.view === 'item' || st.view === 'cart' || st.view === 'status' ? 'menu' : 'menu'; haptic(); render(true); };
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el || el.disabled) return;
+  const a = el.dataset.act, v = el.dataset.v;
+  const c = st.cfg;
+  if (a === 'ovl') { if (e.target === el && modal === 'pay') { modal = null; renderModal(); } return; }
+  if (a === 'cat') { st.cat = v; haptic(); render(); }
+  else if (a === 'filter') { saved.no = saved.no.includes(v) ? saved.no.filter(x => x !== v) : [...saved.no, v]; persist(); haptic(); render(); }
+  else if (a === 'open') { st.cfg = newCfg(v); st.view = 'item'; haptic(); render(true); }
+  else if (a === 'quick') { const i = item(v); if (i.o.length && (i.o.includes('size') || i.o.includes('milk'))) { st.cfg = newCfg(v); st.view = 'item'; render(true); } else { addToCart(newCfg(v)); haptic('success'); render(); } }
+  else if (a === 'menu') goBack();
+  else if (a === 'size') { c.size = v; haptic(); render(); }
+  else if (a === 'milk') { c.milk = v; haptic(); render(); }
+  else if (a === 'ex') { c.ex = c.ex.includes(v) ? c.ex.filter(x => x !== v) : [...c.ex, v]; haptic(); render(); }
+  else if (a === 'warm') { c.warm = !c.warm; haptic(); render(); }
+  else if (a === 'cq') { c.qty = Math.max(1, Math.min(9, c.qty + +v)); haptic(); renderBar(); }
+  else if (a === 'add') { addToCart(c); st.view = 'menu'; haptic('success'); render(true); }
+  else if (a === 'cart') { st.view = 'cart'; haptic(); render(true); }
+  else if (a === 'inc') { st.cart[+v].qty = Math.min(9, st.cart[+v].qty + 1); haptic(); render(); }
+  else if (a === 'dec') { const l = st.cart[+v]; l.qty -= 1; if (l.qty <= 0) st.cart.splice(+v, 1); haptic(); render(); }
+  else if (a === 'free') { st.useFree = !st.useFree; haptic(); render(); }
+  else if (a === 'when') { st.when = v; if (v === 'asap') st.slot = null; haptic(); render(); }
+  else if (a === 'slot') { st.slot = v; haptic(); render(); }
+  else if (a === 'pay') { st.pay = v; haptic(); render(); }
+  else if (a === 'checkout') { if (st.pay === 'now') { modal = 'pay'; renderModal(); } else placeOrder(); }
+  else if (a === 'paid') { modal = 'proc'; renderModal(); setTimeout(placeOrder, 1300); }
+  else if (a === 'close') { modal = null; renderModal(); }
+  else if (a === 'repeat' || a === 'again') { const src = a === 'again' && st.order ? st.order.lines : saved.last; (src || []).forEach(l => addToCart({ ...l, ex: [...(l.ex || [])] })); st.view = 'cart'; haptic(); render(true); }
+  else if (a === 'tme' && tg) { e.preventDefault(); tg.openTelegramLink(el.href); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'f-note') st.note = e.target.value; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && modal === 'pay') { modal = null; renderModal(); } });
+
+if (tg) try { tg.ready(); tg.expand(); tg.setHeaderColor('#1C1B18'); tg.setBackgroundColor('#1C1B18'); tg.BackButton.onClick(goBack); } catch (e) {}
+
+const start = d => { if (d && d.view) { st = { ...st, ...d }; if (st.view === 'status' && !st.order) st.view = 'menu'; } load().then(() => render()); render(); };
+const hot = window.claude && window.claude.hot;
+if (hot) hot.snapshot(() => st);
+hot && hot.ready ? hot.ready(start) : start(hot && hot.data ? hot.data : {});
+}
+</script>
+</body>
+</html>
